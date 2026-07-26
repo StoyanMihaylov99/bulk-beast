@@ -1,98 +1,61 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '@clerk/expo';
+import { Image } from 'expo-image';
+import { Redirect, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+export default function WelcomeScreen() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { isLoaded, isSignedIn } = useAuth();
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+  if (isLoaded && isSignedIn) return <Redirect href="/home" />;
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
+    <View
+      className="flex-1 bg-[#FEFDFD]"
+      style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
+      <StatusBar style="dark" />
+
+      <View className="mt-[22px] flex-row items-center justify-center gap-[10px]">
+        <Image
+          source={require('@/assets/images/logo-mark.png')}
+          style={{ width: 41, height: 47, marginBottom: 8 }}
+          contentFit="contain"
+        />
+        <Text className="text-[32px] font-bold text-black">Bulky AI</Text>
+      </View>
+
+      <View className="mt-[13px] items-center">
+        <Image
+          source={require('@/assets/images/phone-mockup.png')}
+          style={{ width: 231, height: 455 }}
+          contentFit="contain"
+        />
+      </View>
+
+      <View className="items-center px-[26px]">
+        <Text className="mt-[14px] w-[265px] text-center text-[32px] font-bold leading-[37px] tracking-[-0.4px] text-black">
+          Calorie tracking made easy
+        </Text>
+        <Text className="mt-[5px] w-[265px] text-center text-[15px] leading-[19px] tracking-[-0.2px] text-[#262626]">
+          Scan meals, track calories and build healthy habits with AI.
+        </Text>
+
+        <Pressable
+          onPress={() => router.push({ pathname: '/onboarding/[step]', params: { step: 'gender' } })}
+          className="mt-[17px] h-[48px] w-full flex-row items-center justify-center rounded-full bg-black active:opacity-90">
+          <Text className="text-[16px] font-bold tracking-[-0.4px] text-white">Get Started</Text>
+          <Text className="absolute right-[22px] text-[24px] text-white">→</Text>
+        </Pressable>
+
+        <Pressable onPress={() => router.push('/sign-in')} hitSlop={12}>
+          <Text className="mt-[13px] text-center text-[15px] tracking-[-0.5px] text-[#262626]">
+            Already have an account? <Text className="font-bold text-black">Sign In</Text>
+          </Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }
-
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
-});
