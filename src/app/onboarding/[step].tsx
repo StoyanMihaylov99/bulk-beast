@@ -64,7 +64,9 @@ export default function OnboardingStep() {
           <Host matchContents>
             <DatePicker
               modifiers={[datePickerStyle('wheel')]}
-              selection={typeof value === 'string' ? new Date(value) : new Date(Date.now() - 25 * YEAR)}
+              selection={
+                typeof value === 'string' ? new Date(value) : new Date(Date.now() - 25 * YEAR)
+              }
               displayedComponents={['date']}
               range={{ end: new Date(Date.now() - 18 * YEAR) }}
               onDateChange={(d) => commit(d.toISOString().slice(0, 10))}

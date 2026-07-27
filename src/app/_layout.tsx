@@ -1,6 +1,8 @@
 import { ClerkProvider } from '@clerk/expo';
 import { tokenCache } from '@clerk/expo/token-cache';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
+import { useState } from 'react';
 
 import '@/global.css';
 
@@ -11,9 +13,14 @@ if (!publishableKey) {
 }
 
 export default function RootLayout() {
+  // per-instance, not module scope, so a server render can't share one client
+  const [queryClient] = useState(() => new QueryClient());
+
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
-      <Stack screenOptions={{ headerShown: false }} />
+      <QueryClientProvider client={queryClient}>
+        <Stack screenOptions={{ headerShown: false }} />
+      </QueryClientProvider>
     </ClerkProvider>
   );
 }

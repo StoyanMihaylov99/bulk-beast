@@ -1,16 +1,9 @@
 import type { SFSymbol } from 'expo-symbols';
 
-export type Answers = {
-  gender: 'male' | 'female';
-  dateOfBirth: string; // ISO yyyy-mm-dd
-  heightCm: number;
-  weightKg: number;
-  goal: 'lose' | 'maintain' | 'gain';
-  targetWeightKg: number;
-  activityLevel: 'sedentary' | 'light' | 'moderate' | 'very' | 'extra';
-  paceKgPerWeek: number;
-  dietPreference: 'classic' | 'keto' | 'vegan' | 'vegetarian';
-};
+import type { Plan, PlanInput } from '@/lib/plan';
+
+/** The questionnaire collects exactly what the plan generator needs. */
+export type Answers = PlanInput;
 
 // ponytail: plain module state, no AsyncStorage yet — add when the flow needs to
 // survive a background/kill (PLAN A5).
@@ -21,6 +14,12 @@ export const answers: Partial<Answers> = {
   targetWeightKg: 70,
   paceKgPerWeek: 0.5,
 };
+
+/**
+ * The plan `POST /api/plan` generated, held between the reveal screen and sign-up
+ * (PLAN.md A6). It's POSTed with the profile and then lives in the DB.
+ */
+export const draft: { plan?: Plan } = {};
 
 type Option = { value: string; title: string; subtitle?: string; icon?: SFSymbol; glyph?: string };
 
@@ -135,7 +134,12 @@ export const steps: Step[] = [
     subtitle: 'This helps us estimate your daily calorie needs.',
     options: [
       { value: 'sedentary', title: 'Sedentary', subtitle: 'Little or no exercise', icon: 'sofa' },
-      { value: 'light', title: 'Lightly active', subtitle: '1–3 days per week', icon: 'figure.walk' },
+      {
+        value: 'light',
+        title: 'Lightly active',
+        subtitle: '1–3 days per week',
+        icon: 'figure.walk',
+      },
       {
         value: 'moderate',
         title: 'Moderately active',
@@ -183,45 +187,3 @@ export const steps: Step[] = [
 ];
 
 export const stepIndex = (key: string) => steps.findIndex((s) => s.key === key);
-
-const ACTIVITY_FACTOR = {
-  sedentary: 1.2,
-  light: 1.375,
-  moderate: 1.55,
-  very: 1.725,
-  extra: 1.9,
-};
-
-const SPLIT = {
-  classic: [0.3, 0.4, 0.3],
-  keto: [0.25, 0.1, 0.65],
-  vegan: [0.25, 0.5, 0.25],
-  vegetarian: [0.25, 0.5, 0.25],
-};
-
-/**
- * ponytail: Mifflin-St Jeor locally — this is the formula fallback PLAN.md already
- * specifies. Swap for the `generate-plan` Trigger.dev task once the API exists.
- */
-export function buildPlan(a: Partial<Answers> = answers) {
-  const weight = a.weightKg ?? 70;
-  const height = a.heightCm ?? 175;
-  const born = a.dateOfBirth ? new Date(a.dateOfBirth) : null;
-  const age = born ? Math.max(14, Math.floor((Date.now() - born.getTime()) / 31557600000)) : 30;
-
-  const bmr =
-    10 * weight + 6.25 * height - 5 * age + (a.gender === 'female' ? -161 : 5);
-  const tdee = bmr * ACTIVITY_FACTOR[a.activityLevel ?? 'moderate'];
-  const daily = ((a.paceKgPerWeek ?? 0.5) * 7700) / 7;
-  const goal = a.goal ?? 'maintain';
-  const raw = tdee + (goal === 'lose' ? -daily : goal === 'gain' ? daily : 0);
-
-  const calories = Math.round(Math.min(5000, Math.max(1200, raw)) / 10) * 10;
-  const [p, c, f] = SPLIT[a.dietPreference ?? 'classic'];
-  return {
-    calories,
-    protein: Math.round((calories * p) / 4),
-    carbs: Math.round((calories * c) / 4),
-    fat: Math.round((calories * f) / 9),
-  };
-}

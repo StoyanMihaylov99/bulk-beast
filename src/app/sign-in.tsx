@@ -1,4 +1,4 @@
-import { useSSO } from '@clerk/expo';
+import { useAuth, useSSO } from '@clerk/expo';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -7,7 +7,8 @@ import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { answers, buildPlan } from '@/onboarding/steps';
+import { useSaveProfile } from '@/lib/api';
+import { draft } from '@/onboarding/steps';
 
 type Provider = 'oauth_apple' | 'oauth_google';
 
@@ -15,21 +16,35 @@ export default function SignIn() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { startSSOFlow } = useSSO();
+  const { isSignedIn } = useAuth();
+  const save = useSaveProfile();
   const [busy, setBusy] = useState<Provider | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // only show the plan chip to someone who just finished the questionnaire
-  const plan = answers.gender ? buildPlan() : null;
+  const plan = draft.plan;
+
+  /** A plan generated before sign-up is persisted the moment there's an account. */
+  const finish = async () => {
+    if (draft.plan) await save.mutateAsync();
+    router.replace('/home');
+  };
 
   const signInWith = async (strategy: Provider) => {
     if (busy) return;
     setBusy(strategy);
     setError(null);
     try {
+      // already signed in means the save failed last time — retry just that
+      if (isSignedIn) {
+        await finish();
+        return;
+      }
+
       const { createdSessionId, setActive, signUp } = await startSSOFlow({ strategy });
       if (createdSessionId && setActive) {
         await setActive({ session: createdSessionId });
-        router.replace('/home');
+        await finish();
         return;
       }
       if (signUp?.status === 'missing_requirements') {

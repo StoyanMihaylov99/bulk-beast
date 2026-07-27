@@ -1,9 +1,11 @@
+import { useAuth } from '@clerk/expo';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
-import { Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useSaveProfile } from '@/lib/api';
 import { answers } from '@/onboarding/steps';
 
 const FEATURES: [SFSymbol, string, string][] = [
@@ -17,7 +19,15 @@ const FEATURES: [SFSymbol, string, string][] = [
 export default function PlanIncludes() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { isSignedIn } = useAuth();
+  const save = useSaveProfile();
   const target = answers.targetWeightKg?.toFixed(1);
+
+  // someone who redid onboarding is already signed in — no reason to ask again
+  const onContinue = () =>
+    isSignedIn
+      ? save.mutate(undefined, { onSuccess: () => router.replace('/home') })
+      : router.push('/sign-in');
 
   return (
     <View
@@ -61,10 +71,23 @@ export default function PlanIncludes() {
 
       <View className="flex-1" />
 
+      {save.isError ? (
+        <Text className="mx-[26px] mb-[10px] text-center text-[14px] leading-[19px] text-[#C4453C]">
+          We couldn&apos;t save your plan. Please try again.
+        </Text>
+      ) : null}
+
       <Pressable
-        onPress={() => router.push('/sign-in')}
-        className="mx-[26px] mb-[16px] h-[50px] items-center justify-center rounded-[15px] bg-black active:opacity-90">
-        <Text className="text-[17px] font-semibold text-white">Continue</Text>
+        onPress={onContinue}
+        disabled={save.isPending}
+        className={`mx-[26px] mb-[16px] h-[50px] items-center justify-center rounded-[15px] bg-black ${
+          save.isPending ? 'opacity-60' : 'active:opacity-90'
+        }`}>
+        {save.isPending ? (
+          <ActivityIndicator color="#FFFFFF" />
+        ) : (
+          <Text className="text-[17px] font-semibold text-white">Continue</Text>
+        )}
       </Pressable>
     </View>
   );

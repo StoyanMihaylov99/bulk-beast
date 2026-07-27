@@ -4,7 +4,8 @@ import { date, index, integer, numeric, pgEnum, pgTable, text, timestamp, uuid }
 
 export const unitPreferenceEnum = pgEnum("unit_preference", ["metric", "imperial"]);
 export const goalEnum = pgEnum("goal", ["lose", "maintain", "gain"]);
-export const activityLevelEnum = pgEnum("activity_level", ["sedentary", "light", "moderate", "very"]);
+// "extra" exists because the onboarding questionnaire offers it — see src/onboarding/steps.ts.
+export const activityLevelEnum = pgEnum("activity_level", ["sedentary", "light", "moderate", "very", "extra"]);
 export const dietPreferenceEnum = pgEnum("diet_preference", ["classic", "keto", "vegan", "vegetarian"]);
 export const mealStatusEnum = pgEnum("meal_status", ["analyzing", "completed", "failed"]);
 
