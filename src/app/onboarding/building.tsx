@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react-native';
 import { Image } from 'expo-image';
 import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -28,7 +29,11 @@ export default function BuildingPlan() {
       draft.plan = await requestPlan(answers as PlanInput);
       router.replace('/onboarding/plan');
     } catch (error) {
-      console.error('Plan generation failed:', error);
+      // Swallowed into a "Try again" screen, so this log is the only trace it left.
+      Sentry.logger.error('Onboarding plan generation failed', {
+        reason: String(error),
+        retry: started.current,
+      });
       setFailed(true);
     }
   }, [router]);

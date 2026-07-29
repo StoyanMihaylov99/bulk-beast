@@ -3,6 +3,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { db, meals, users } from '@/db';
+import { uploadToImageKit } from '@/lib/imagekit';
 import { getAuthUserId, unauthorized } from '@/lib/server-auth';
 // Type-only: importing the task instance would bundle it into the server.
 import type { analyzeMeal } from '@/trigger/analyze-meal';
@@ -70,30 +71,6 @@ export async function GET(request: Request) {
 const logMealSchema = z.object({
   image: z.string().min(100).max(12_000_000), // ~9MB of JPEG
 });
-
-/** Server-side upload: private key, no signed-token dance for the client. */
-async function uploadToImageKit(base64: string, fileName: string) {
-  const privateKey = process.env.IMAGEKIT_SECRET_KEY;
-  if (!privateKey) throw new Error('Add IMAGEKIT_SECRET_KEY to your .env file');
-
-  const form = new FormData();
-  form.append('file', base64); // the upload API takes base64, binary or a URL
-  form.append('fileName', fileName);
-  form.append('folder', '/meals');
-
-  const response = await fetch('https://upload.imagekit.io/api/v1/files/upload', {
-    method: 'POST',
-    headers: { Authorization: `Basic ${btoa(`${privateKey}:`)}` },
-    body: form,
-  });
-
-  if (!response.ok) {
-    throw new Error(`ImageKit upload failed (${response.status}): ${await response.text()}`);
-  }
-
-  const { url } = (await response.json()) as { url: string };
-  return url;
-}
 
 /**
  * Photo → an `analyzing` meal the client can watch.

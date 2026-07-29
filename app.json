@@ -54,6 +54,14 @@
         {
           "photosPermission": "Bulky AI reads the calories and macros from meal photos you pick."
         }
+      ],
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "organization": "codesistency-gs",
+          "project": "cal-ai-tutorial"
+        }
       ]
     ],
     "experiments": {

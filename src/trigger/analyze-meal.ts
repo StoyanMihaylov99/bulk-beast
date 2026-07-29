@@ -65,8 +65,10 @@ export const analyzeMeal = schemaTask({
     // keeps it out of Home, the totals and the streak without any of them filtering for
     // it. The scan screen reads this run's output, not the row, so it still says why.
     //
-    // ponytail: the ImageKit file is orphaned. Storing `fileId` on the row to delete it
-    // too is only worth it if rejected scans turn out to be common.
+    // ponytail: the ImageKit file outlives the row. Account deletion still sweeps it
+    // (it searches by the `meal-<userId>-` filename, not by row), so this is wasted
+    // storage rather than stranded data. Store `fileId` and delete it here if rejected
+    // scans turn out to be common.
     if (!out.is_food) {
       logger.warn("Photo is not food, discarding meal", { mealId });
       await db.delete(meals).where(eq(meals.id, mealId));

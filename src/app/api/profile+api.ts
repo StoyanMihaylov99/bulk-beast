@@ -1,7 +1,9 @@
+import { createClerkClient } from "@clerk/backend";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { db, users } from "@/db";
+import { deleteUserImages } from "@/lib/imagekit";
 import { planInputSchema } from "@/lib/plan";
 import { getAuthUserId, unauthorized } from "@/lib/server-auth";
 
@@ -93,4 +95,41 @@ export async function POST(request: Request) {
     .returning(PROFILE_COLUMNS);
 
   return Response.json(profile);
+}
+
+/**
+ * Erase the account, everywhere it exists: the meal photos in ImageKit, the row
+ * (its meals cascade off the FK) and the Clerk identity.
+ *
+ * Done here rather than left to the `user.deleted` webhook — that fires after the
+ * fact, never at all against a dev server Clerk can't reach, and knows nothing
+ * about ImageKit. It still runs afterwards and finds the row already gone, which
+ * its task treats as a no-op.
+ *
+ * Strictly widest-to-narrowest, so a failure anywhere leaves an account that can
+ * still authenticate and retry:
+ *  1. photos — named after `users.id`, so they must go while that id is still known
+ *  2. the row + meals
+ *  3. Clerk, last: it is what proves who is asking
+ *
+ * Nothing is swallowed. A half-finished delete answers 500 and the client retries;
+ * each step is idempotent, so the retry finishes whatever is left.
+ */
+export async function DELETE(request: Request) {
+  const clerkUserId = await getAuthUserId(request);
+  if (!clerkUserId) return unauthorized();
+
+  const [user] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.clerkUserId, clerkUserId));
+
+  // No row means they never finished onboarding — there are no photos either.
+  const photos = user ? await deleteUserImages(user.id) : 0;
+
+  await db.delete(users).where(eq(users.clerkUserId, clerkUserId));
+  await createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY }).users.deleteUser(clerkUserId);
+
+  console.log(`Deleted account ${clerkUserId}: ${photos} photo(s), row, Clerk user`);
+  return new Response(null, { status: 204 });
 }

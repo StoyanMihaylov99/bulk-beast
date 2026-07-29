@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react-native';
 import { useRealtimeRun } from '@trigger.dev/react-hooks';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Image } from 'expo-image';
@@ -5,7 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -184,6 +185,35 @@ function Result({ logged, uri, onDone }: { logged: LoggedMeal; uri: string; onDo
       ['FAILED', 'CRASHED', 'CANCELED', 'SYSTEM_FAILURE', 'TIMED_OUT', 'EXPIRED'].includes(
         run.status,
       ));
+
+  // One wide event per scan, at the only point that knows how it ended. The server
+  // starts the run but never learns whether the user got a number out of it.
+  const startedAt = useRef(0);
+  const recorded = useRef(false);
+  const settled = output?.status === 'completed' || failed;
+
+  // Stamped in an effect, not at render — the compiler treats `Date.now()` as impure.
+  // This component mounts the moment the run starts, so mount time is the run's start.
+  useEffect(() => {
+    startedAt.current = Date.now();
+  }, []);
+
+  useEffect(() => {
+    if (!settled || recorded.current) return; // the hook re-renders on every run update
+    recorded.current = true;
+
+    const outcome = notFood ? 'not_food' : failed ? 'failed' : 'completed';
+    const record = outcome === 'completed' ? Sentry.logger.info : Sentry.logger.warn;
+
+    record('Meal scan finished', {
+      outcome,
+      meal_id: logged.meal.id,
+      run_id: logged.runId,
+      run_status: run?.status ?? 'unknown',
+      calories: output?.status === 'completed' ? output.calories : 0,
+      duration_ms: Date.now() - startedAt.current,
+    });
+  }, [settled, failed, notFood, output, run?.status, logged.meal.id, logged.runId]);
 
   return (
     <View className="flex-1" style={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom }}>

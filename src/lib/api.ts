@@ -1,4 +1,5 @@
 import { useAuth } from '@clerk/expo';
+import * as Sentry from '@sentry/react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 // Type-only: the schema file pulls in zod, which the app bundle doesn't need.
@@ -37,6 +38,8 @@ export const PROFILE_KEY = ['profile'];
 
 /** Onboarding answers → AI-generated targets. No auth: this runs before sign-up. */
 export async function requestPlan(input: PlanInput): Promise<Plan & { source: string }> {
+  const startedAt = Date.now();
+
   const response = await fetch('/api/plan', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -44,7 +47,23 @@ export async function requestPlan(input: PlanInput): Promise<Plan & { source: st
   });
 
   if (!response.ok) throw new Error(`Plan generation failed (${response.status})`);
-  return response.json();
+
+  const plan: Plan & { source: string } = await response.json();
+
+  // `source: 'formula'` means the model failed or returned an implausible plan and the
+  // user silently got the Mifflin-St Jeor fallback (lib/plan.ts). The UI looks identical
+  // either way, so this log is the only place that difference is visible.
+  const record = plan.source === 'formula' ? Sentry.logger.warn : Sentry.logger.info;
+  record('Onboarding plan generated', {
+    plan_source: plan.source,
+    calories: plan.calories,
+    goal: input.goal,
+    activity_level: input.activityLevel,
+    diet_preference: input.dietPreference,
+    duration_ms: Date.now() - startedAt,
+  });
+
+  return plan;
 }
 
 export function useProfile() {
@@ -94,8 +113,28 @@ export function useSaveProfile() {
       return response.json();
     },
     // seed the cache so the tabs' onboarding gate sees a completed profile immediately
-    onSuccess: (profile) => queryClient.setQueryData(PROFILE_KEY, profile),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(PROFILE_KEY, profile);
+      // The end of the funnel — the point a visitor becomes a user with targets.
+      Sentry.logger.info('Onboarding completed', {
+        goal: profile.goal ?? 'unknown',
+        daily_calories: profile.dailyCalories ?? 0,
+        timezone: profile.timezone ?? 'unknown',
+      });
+    },
+    onError: (error) =>
+      Sentry.logger.error('Onboarding profile save failed', { reason: String(error) }),
   });
+}
+
+/** Deletes the row, the meals and the Clerk user. Sign out and clear the cache after. */
+export async function deleteAccount(token: string | null) {
+  const response = await fetch('/api/profile', {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!response.ok) throw new Error(`Could not delete your account (${response.status})`);
 }
 
 /** What the scan screen needs to render the row and subscribe to its analysis. */
@@ -156,5 +195,12 @@ export function useLogMeal() {
     },
     // Home stays mounted behind the native tabs, so nothing else would make it refetch.
     onSuccess: () => queryClient.invalidateQueries({ queryKey: MEALS_KEY }),
+    // `image` is the base64 payload — its length is the one attribute that tells a
+    // failed upload apart from a photo too big to survive the round trip.
+    onError: (error, image) =>
+      Sentry.logger.error('Meal upload failed', {
+        reason: String(error),
+        image_bytes: image.length,
+      }),
   });
 }
