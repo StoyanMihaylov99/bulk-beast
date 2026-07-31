@@ -13,10 +13,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomTabInset } from '@/constants/theme';
 import { deleteAccount } from '@/lib/api';
 
-// ponytail: point these at the real pages before shipping to the store — Apple
-// rejects an account-deleting app without a reachable privacy policy.
-const PRIVACY_URL = 'https://example.com/privacy';
-const TERMS_URL = 'https://example.com/terms';
+// Cloudflare Pages serves these extensionless — /privacy, not /privacy.html.
+//
+// ponytail: this is the draft deployment. Both pages still carry unfilled
+// placeholders and their reviewer notes, and are marked noindex. Repoint at the
+// production domain before store submission — Apple rejects an account-deleting
+// app without a reachable privacy policy.
+const LEGAL_ORIGIN = 'https://bulky-ai-legal-demo.pages.dev';
+const PRIVACY_URL = `${LEGAL_ORIGIN}/privacy`;
+const TERMS_URL = `${LEGAL_ORIGIN}/terms`;
 
 const soon = () => Alert.alert('Coming soon');
 
