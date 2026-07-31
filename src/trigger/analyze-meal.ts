@@ -9,6 +9,14 @@ import { db, meals } from "../db";
 
 const MODEL = "gpt-5.6-luna"; // PLAN.md A1 — vision-capable
 
+/**
+ * ImageKit resize applied only for the model's copy of the photo — the row keeps the
+ * full-size URL for the UI. A phone camera JPEG is ~4000px/4MB; the model downsamples
+ * to well under 1024px anyway, so the extra pixels are pure upload latency and tokens.
+ * Width alone preserves the aspect ratio.
+ */
+const VISION_TRANSFORM = "?tr=w-1024,q-80,f-jpg";
+
 const SYSTEM_PROMPT = `You are a nutritionist estimating what is on a plate from a single photo.
 
 Rules:
@@ -53,7 +61,12 @@ export const analyzeMeal = schemaTask({
       model: MODEL,
       input: [
         { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: [{ type: "input_image", image_url: imageUrl, detail: "auto" }] },
+        {
+          role: "user",
+          content: [
+            { type: "input_image", image_url: imageUrl + VISION_TRANSFORM, detail: "auto" },
+          ],
+        },
       ],
       text: { format: zodTextFormat(visionSchema, "meal") },
     });

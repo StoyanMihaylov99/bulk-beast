@@ -1,17 +1,25 @@
-import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Image } from "expo-image";
+import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { SymbolView } from "expo-symbols";
+import { useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Ring } from '@/components/ring';
-import { StreakSheet } from '@/components/streak-sheet';
-import { MACROS } from '@/constants/macros';
-import { useMeals, useProfile } from '@/lib/api';
+import { Ring } from "@/components/ring";
+import { StreakSheet } from "@/components/streak-sheet";
+import { MACROS } from "@/constants/macros";
+import { useMeals, useProfile } from "@/lib/api";
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const THUMB = 62;
 
@@ -34,12 +42,12 @@ const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(
 
 /** Local calendar date, not `toISOString()` — that would shift the day west of UTC. */
 const isoDate = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 // A4: meal type is inferred from the clock, never asked
 const mealType = (d: Date) => {
   const h = d.getHours();
-  return h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 21 ? 'Dinner' : 'Snack';
+  return h < 11 ? "Breakfast" : h < 16 ? "Lunch" : h < 21 ? "Dinner" : "Snack";
 };
 
 export default function Home() {
@@ -50,13 +58,15 @@ export default function Home() {
   const [selected, setSelected] = useState(today);
   const [showStreak, setShowStreak] = useState(false);
 
-  // ponytail: the current week only. A scrolling strip for older weeks lands with
-  // history browsing — the meals query is keyed on the date either way.
-  const sunday = new Date(today);
-  sunday.setDate(sunday.getDate() - sunday.getDay());
-  const week = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(sunday);
-    d.setDate(sunday.getDate() + i);
+  // Two past weeks plus the current one, a week per screen. Future days stay disabled,
+  // so the strip stops at this Saturday.
+  const { width } = useWindowDimensions();
+  const strip = useRef<ScrollView>(null);
+  const start = new Date(today);
+  start.setDate(start.getDate() - start.getDay() - 14);
+  const days = Array.from({ length: 21 }, (_, i) => {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
     return d;
   });
 
@@ -90,7 +100,7 @@ export default function Home() {
 
   const eaten = meals.reduce(
     (t, m) =>
-      m.status !== 'completed' // don't count a meal the model hasn't read yet
+      m.status !== "completed" // don't count a meal the model hasn't read yet
         ? t
         : {
             calories: t.calories + m.calories,
@@ -107,10 +117,11 @@ export default function Home() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR + 28 }}>
+        contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR + 28 }}
+      >
         <View className="mt-[10px] flex-row items-center px-[22px]">
           <Image
-            source={require('@/assets/images/logo-mark.png')}
+            source={require("@/assets/images/logo-mark.png")}
             style={{ width: 26, height: 30 }}
             contentFit="contain"
           />
@@ -120,14 +131,24 @@ export default function Home() {
           <View className="flex-1" />
           <Pressable
             onPress={() => setShowStreak(true)}
-            className="flex-row items-center rounded-full border border-[#EDEDEF] bg-white px-[14px] py-[7px] active:opacity-70">
+            className="flex-row items-center rounded-full border border-[#EDEDEF] bg-white px-[14px] py-[7px] active:opacity-70"
+          >
             <SymbolView name="flame.fill" size={16} tintColor="#F4685C" />
             <Text className="ml-[6px] text-[15px] font-bold text-black">{streak}</Text>
           </Pressable>
         </View>
 
-        <View className="mt-[18px] flex-row justify-between px-[16px]">
-          {week.map((d, i) => {
+        <ScrollView
+          ref={strip}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          // Fixed 21 days, so this fires once on mount and lands on the current week.
+          onContentSizeChange={() => strip.current?.scrollToEnd({ animated: false })}
+          snapToInterval={width}
+          decelerationRate="fast"
+          className="mt-[18px] flex-grow-0"
+        >
+          {days.map((d) => {
             const time = midnight(d);
             const isSelected = time === selected;
             const isFuture = time > today;
@@ -136,39 +157,48 @@ export default function Home() {
                 key={time}
                 disabled={isFuture}
                 onPress={() => setSelected(time)}
-                className="w-[46px] items-center rounded-[16px] py-[7px]"
-                style={
-                  isSelected
-                    ? { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#EDEDEF' }
-                    : undefined
-                }>
-                <Text
-                  className="text-[13px] font-medium"
-                  style={{ color: isFuture ? '#C8C8CC' : isSelected ? '#000000' : '#8A8A90' }}>
-                  {WEEKDAYS[i]}
-                </Text>
+                className="items-center"
+                style={{ width: width / 7 }}
+              >
                 <View
-                  className="mt-[6px] h-[36px] w-[36px] items-center justify-center rounded-full"
-                  style={{
-                    borderWidth: 1.5,
-                    borderStyle: isSelected || isFuture ? 'solid' : 'dashed',
-                    borderColor: isFuture ? '#EDEDEF' : isSelected ? '#000000' : '#D3D3D8',
-                  }}>
+                  className="w-[46px] items-center rounded-[16px] py-[7px]"
+                  style={
+                    isSelected
+                      ? { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#EDEDEF" }
+                      : undefined
+                  }
+                >
                   <Text
-                    className="text-[16px] font-semibold"
-                    style={{ color: isFuture ? '#C8C8CC' : '#000000' }}>
-                    {d.getDate()}
+                    className="text-[13px] font-medium"
+                    style={{ color: isFuture ? "#C8C8CC" : isSelected ? "#000000" : "#8A8A90" }}
+                  >
+                    {WEEKDAYS[d.getDay()]}
                   </Text>
+                  <View
+                    className="mt-[6px] h-[36px] w-[36px] items-center justify-center rounded-full"
+                    style={{
+                      borderWidth: 1.5,
+                      borderStyle: isSelected || isFuture ? "solid" : "dashed",
+                      borderColor: isFuture ? "#EDEDEF" : isSelected ? "#000000" : "#D3D3D8",
+                    }}
+                  >
+                    <Text
+                      className="text-[16px] font-semibold"
+                      style={{ color: isFuture ? "#C8C8CC" : "#000000" }}
+                    >
+                      {d.getDate()}
+                    </Text>
+                  </View>
                 </View>
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
 
         <View className="mx-[22px] mt-[20px] flex-row items-center rounded-[22px] border border-[#EDEDEF] bg-white px-[22px] py-[22px]">
           <View className="flex-1">
             <Text className="text-[46px] font-bold leading-[52px] tracking-[-1px] text-black">
-              {Math.max(0, plan.calories - eaten.calories).toLocaleString('en-US')}
+              {Math.max(0, plan.calories - eaten.calories).toLocaleString("en-US")}
             </Text>
             <Text className="mt-[2px] text-[16px] leading-[21px] text-[#6E6E78]">
               Calories left
@@ -186,7 +216,8 @@ export default function Home() {
             return (
               <View
                 key={macro.key}
-                className="flex-1 items-start rounded-[20px] border border-[#EDEDEF] bg-white px-[16px] py-[16px]">
+                className="flex-1 items-start rounded-[20px] border border-[#EDEDEF] bg-white px-[16px] py-[16px]"
+              >
                 <Text className="text-[22px] font-bold leading-[27px] tracking-[-0.4px] text-black">
                   {left}g
                 </Text>
@@ -198,7 +229,8 @@ export default function Home() {
                     size={58}
                     stroke={7}
                     progress={eaten[macro.key] / target}
-                    color={macro.color}>
+                    color={macro.color}
+                  >
                     <SymbolView name={macro.icon} size={20} tintColor={macro.color} />
                   </Ring>
                 </View>
@@ -210,10 +242,10 @@ export default function Home() {
         <Text className="ml-[22px] mt-[28px] text-[22px] font-bold tracking-[-0.4px] text-black">
           {isToday
             ? "Today's meals"
-            : selectedDate.toLocaleDateString('en-US', {
-                weekday: 'long',
-                month: 'short',
-                day: 'numeric',
+            : selectedDate.toLocaleDateString("en-US", {
+                weekday: "long",
+                month: "short",
+                day: "numeric",
               })}
         </Text>
 
@@ -223,7 +255,8 @@ export default function Home() {
               // ponytail: tapping opens meal detail once that screen exists (PLAN phase 6)
               <View
                 key={meal.id}
-                className="flex-row items-center rounded-[18px] border border-[#EDEDEF] bg-white p-[10px]">
+                className="flex-row items-center rounded-[18px] border border-[#EDEDEF] bg-white p-[10px]"
+              >
                 <Image
                   source={{ uri: thumbnail(meal.imageUrl, THUMB) }}
                   style={{ width: THUMB, height: THUMB, borderRadius: 14 }}
@@ -232,22 +265,22 @@ export default function Home() {
                 />
                 <View className="ml-[14px] flex-1">
                   <Text numberOfLines={1} className="text-[16px] font-semibold text-black">
-                    {meal.status === 'completed'
+                    {meal.status === "completed"
                       ? meal.name
-                      : meal.status === 'analyzing'
-                        ? 'Analyzing…'
-                        : meal.errorReason === 'not_food'
-                          ? 'Not food'
+                      : meal.status === "analyzing"
+                        ? "Analyzing…"
+                        : meal.errorReason === "not_food"
+                          ? "Not food"
                           : "Couldn't read this one"}
                   </Text>
                   <Text className="mt-[2px] text-[13px] text-[#8A8A90]">
-                    {meal.loggedAt.toLocaleTimeString('en-US', {
-                      hour: 'numeric',
-                      minute: '2-digit',
-                    })}{' '}
+                    {meal.loggedAt.toLocaleTimeString("en-US", {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}{" "}
                     · {mealType(meal.loggedAt)}
                   </Text>
-                  {meal.status === 'completed' ? (
+                  {meal.status === "completed" ? (
                     <View className="mt-[6px] flex-row gap-[10px]">
                       {MACROS.map((macro) => (
                         <View key={macro.key} className="flex-row items-center">
@@ -263,11 +296,11 @@ export default function Home() {
                     </View>
                   ) : null}
                 </View>
-                {meal.status === 'completed' ? (
+                {meal.status === "completed" ? (
                   <Text className="ml-[10px] mr-[6px] text-[16px] font-bold text-black">
                     {meal.calories}
                   </Text>
-                ) : meal.status === 'analyzing' ? (
+                ) : meal.status === "analyzing" ? (
                   <ActivityIndicator className="ml-[10px] mr-[6px]" color="#8A8A90" />
                 ) : (
                   <SymbolView
@@ -293,17 +326,9 @@ export default function Home() {
             </View>
             <Text className="mt-[16px] text-center text-[15px] leading-[20px] text-[#6E6E78]">
               {isToday
-                ? 'Snap your first meal of the day and the numbers land here.'
-                : 'No meals logged on this day.'}
+                ? "Snap your first meal of the day and the numbers land here."
+                : "No meals logged on this day."}
             </Text>
-            {isToday ? (
-              <Pressable
-                onPress={() => router.push('/camera')}
-                className="mt-[14px] h-[42px] flex-row items-center justify-center rounded-full bg-black px-[22px] active:opacity-90">
-                <SymbolView name="camera.fill" size={16} tintColor="#FFFFFF" />
-                <Text className="ml-[8px] text-[15px] font-semibold text-white">Scan a meal</Text>
-              </Pressable>
-            ) : null}
           </View>
         )}
       </ScrollView>

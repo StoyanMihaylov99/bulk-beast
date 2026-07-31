@@ -27,6 +27,12 @@ const navigationIntegration = Sentry.reactNavigationIntegration({
 
 Sentry.init({
   dsn: "https://2967ae7137a81835e74a8f9c69a8d26f@o4509813037137920.ingest.de.sentry.io/4511816995962960",
+  // The SDK would default this to "development" on a dev build, which the dashboard's
+  // environment filter hides unless you switch it. Explicit so it's visible in the UI.
+  environment: __DEV__ ? "development" : "production",
+  // logs every envelope it sends to the Metro console — the only way to tell "the SDK
+  // never sent it" apart from "the dashboard is filtering it out"
+  debug: __DEV__,
   sendDefaultPii: true,
   enableLogs: true,
   // ponytail: sample everything while the app is small; drop to ~0.1 once traffic costs quota

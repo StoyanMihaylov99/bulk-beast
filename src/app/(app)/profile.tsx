@@ -2,6 +2,7 @@ import { useAuth, useUser } from '@clerk/expo';
 import * as Sentry from '@sentry/react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { openBrowserAsync } from 'expo-web-browser';
@@ -166,6 +167,24 @@ export default function Profile() {
             icon="doc.text"
             label="Terms of Service"
             onPress={() => openBrowserAsync(TERMS_URL)}
+          />
+          {/* ponytail: temporary — delete with src/app/debug-sentry.tsx once Sentry is verified */}
+          <Row
+            divider
+            icon="ladybug"
+            label="Sentry test bench"
+            onPress={() => router.push('/debug-sentry')}
+          />
+        </Card>
+
+        <SectionTitle>Support</SectionTitle>
+        <Card>
+          {/* Sentry's own widget — the report arrives with the user id, the session
+              replay and the last events already attached. */}
+          <Row
+            icon="bubble.left.and.text.bubble.right"
+            label="Send feedback"
+            onPress={() => Sentry.showFeedbackWidget()}
           />
         </Card>
 
