@@ -1,4 +1,4 @@
-<h1 align="center">Bulk Beast - A mobile application for educational purpose</h1>
+#### Bulk Beast - A educational project for learning mobile development
 
 ![Demo App](/assets/images/screenshot-for-readme.png)
 
