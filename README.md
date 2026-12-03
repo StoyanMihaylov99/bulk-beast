@@ -1,5 +1,9 @@
 #### Bulk Beast - A educational project for learning mobile development
 
+
+Bulk Beast is an educational project for learning mobile development with React Native and Expo. 
+It's an AI-powered calorie and macro tracker that logs meals from photos, with authentication, a cloud database and background jobs.
+
 ![Demo App](/assets/images/screenshot-for-readme.png)
 
 ---
