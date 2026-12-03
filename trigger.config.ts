@@ -1,7 +1,7 @@
 import { defineConfig } from "@trigger.dev/sdk";
 
 export default defineConfig({
-  project: "proj_yebuanulzvpzjcrtbbjf", // Cal AI Clone
+  project: "proj_yebuanulzvpzjcrtbbjf", 
   dirs: ["./src/trigger"],
   maxDuration: 60, // these tasks are one DB round-trip; anything longer is stuck
   retries: {

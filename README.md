@@ -1,23 +1,6 @@
-<h1 align="center">Full-Stack Cal AI Clone</h1>
+<h1 align="center">Bulk Beast - A mobile application for educational purpose</h1>
 
 ![Demo App](/assets/images/screenshot-for-readme.png)
-
-✨ **Highlights:**
-
-- 📱 Build and Launch a Real AI Calorie Tracker App
-- 📸 Analyze Meals from Photos with OpenAI
-- ⚛️ React Native and Expo for iOS and Android
-- 🔐 Google and Apple Sign-In with Clerk
-- 🗄️ PostgreSQL Database with Neon
-- ⚡ Background AI Jobs and Automatic Retries with Trigger.dev
-- 🔄 Real-Time Calorie and Macro Updates
-- 🖼️ Image Storage and Optimization with ImageKit
-- 🐞 Error Tracking and AI Code Reviews with Sentry
-- 🎨 Generate App Designs, Mockups, and a Landing Page with AI
-- 🌐 Create Privacy Policy, Terms, and Support Pages
-- 🍎 Prepare and Publish the App to the App Store
-- 🤖 Create AI Influencers for TikTok and Instagram Marketing
-- ✅ Follow a Structured AI Workflow
 
 ---
 

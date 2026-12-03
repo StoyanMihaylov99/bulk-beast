@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "cal-ai-tut",
-    "slug": "cal-ai-tut",
+    "name": "bulk-beast",
+    "slug": "bulk-beast",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.burakorkmez.cal-ai-tut",
+      "bundleIdentifier": "com.burakorkmez.bulk-beast",
       "appleTeamId": "9NSCVL7862"
     },
     "android": {
@@ -24,7 +24,7 @@
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO"
       ],
-      "package": "com.burakorkmez.calaitut"
+      "package": "com.burakorkmez.bulkbeast"
     },
     "web": {
       "bundler": "metro",
@@ -60,7 +60,7 @@
         {
           "url": "https://sentry.io/",
           "organization": "codesistency-gs",
-          "project": "cal-ai-tutorial"
+          "project": "bulk-beast"
         }
       ]
     ],
